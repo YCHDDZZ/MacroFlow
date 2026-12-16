@@ -1,0 +1,79 @@
+<Window x:Class="MacroFlow.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MacroFlow 设置"
+        Width="470"
+        SizeToContent="Height"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False"
+        Background="{StaticResource AppBackgroundBrush}"
+        FontFamily="{StaticResource AppFont}">
+    <Border Style="{StaticResource Card}" Margin="14" Padding="18">
+        <StackPanel>
+            <TextBlock Text="运行设置" Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="修改后立即生效，并随方案一起记忆到注册表。"
+                       Style="{StaticResource CaptionText}"
+                       Margin="0,3,0,14" />
+
+            <TextBlock Text="紧急停止热键" Style="{StaticResource CaptionText}" Margin="0,0,0,3" />
+            <TextBox Text="{Binding StopHotkeyText, UpdateSourceTrigger=LostFocus}"
+                     Style="{StaticResource ModernTextBox}" />
+            <TextBlock Text="示例：Ctrl+Shift+Alt+P。Pause 键始终作为兜底热键生效。"
+                       Style="{StaticResource CaptionText}"
+                       Margin="0,3,0,12" />
+
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="鼠标移动最小采样间隔（ms）" Style="{StaticResource CaptionText}" Margin="0,0,0,3" />
+                    <TextBox Text="{Binding MoveMinIntervalMs, UpdateSourceTrigger=LostFocus}"
+                             Style="{StaticResource ModernTextBox}" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="像素变化阈值（px）" Style="{StaticResource CaptionText}" Margin="0,0,0,3" />
+                    <TextBox Text="{Binding MovePixelThreshold, UpdateSourceTrigger=LostFocus}"
+                             Style="{StaticResource ModernTextBox}" />
+                </StackPanel>
+            </Grid>
+
+            <Border BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+                <StackPanel>
+                    <CheckBox Content="运行时防休眠（仅在待命 / 执行 / 冷却期间保持唤醒）"
+                              IsChecked="{Binding KeepAwake, Mode=TwoWay}" />
+                    <CheckBox Content="自动记忆上次方案（仅写 HKCU 注册表，不生成文件）"
+                              IsChecked="{Binding AutoRemember, Mode=TwoWay}"
+                              Margin="0,9,0,0" />
+                    <CheckBox Content="关闭窗口 / 最小化时收进系统托盘"
+                              IsChecked="{Binding MinimizeToTray, Mode=TwoWay}"
+                              Margin="0,9,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Background="{StaticResource SurfaceAltBrush}"
+                    BorderBrush="{StaticResource BorderBrushSoft}"
+                    BorderThickness="1"
+                    CornerRadius="7"
+                    Padding="10,8"
+                    Margin="0,14,0,14">
+                <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap">
+                    <Run Text="状态存储：" FontWeight="SemiBold" />
+                    <Run Text="HKCU\Software\MacroFlow（UTF-8 JSON + GZip，REG_BINARY）" />
+                    <LineBreak />
+                    <Run Text="程序运行期间不会在 EXE 目录、桌面、文档或 AppData 创建任何文件。" />
+                </TextBlock>
+            </Border>
+
+            <Button Content="完成"
+                    Style="{StaticResource PrimaryButton}"
+                    HorizontalAlignment="Right"
+                    MinWidth="84"
+                    IsDefault="True"
+                    Click="Close_Click" />
+        </StackPanel>
+    </Border>
+</Window>

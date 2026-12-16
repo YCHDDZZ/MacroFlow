@@ -1,0 +1,1083 @@
+<Window x:Class="MacroFlow.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="clr-namespace:MacroFlow.Core.Models;assembly=MacroFlow.Core"
+        Title="MacroFlow · 夜间宏队列调度"
+        Width="1280"
+        Height="980"
+        MinWidth="1120"
+        MinHeight="800"
+        Background="{StaticResource AppBackgroundBrush}"
+        FontFamily="{StaticResource AppFont}"
+        FontSize="12.5"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType"
+        TextOptions.TextHintingMode="Fixed"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        Topmost="{Binding IsTopmost}"
+        WindowStartupLocation="CenterScreen"
+        Closing="Window_Closing"
+        StateChanged="Window_StateChanged">
+
+    <Window.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource CaptionText}">
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+        <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+            <Setter Property="Padding" Value="9,4" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="MinHeight" Value="28" />
+        </Style>
+        <Style x:Key="SectionSeparator" TargetType="Border">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Background" Value="{StaticResource BorderBrushSoft}" />
+            <Setter Property="Margin" Value="6,0" />
+        </Style>
+        <Style x:Key="StateBadgeBorder" TargetType="Border" BasedOn="{StaticResource Badge}">
+            <Setter Property="Background" Value="#F1F4F9" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static models:SchedulerState.Standby}">
+                    <Setter Property="Background" Value="{StaticResource WarningSoftBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static models:SchedulerState.RunningMacro}">
+                    <Setter Property="Background" Value="{StaticResource SuccessSoftBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static models:SchedulerState.Cooldown}">
+                    <Setter Property="Background" Value="{StaticResource PurpleSoftBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static models:SchedulerState.Paused}">
+                    <Setter Property="Background" Value="{StaticResource WarningSoftBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static models:SchedulerState.Stopping}">
+                    <Setter Property="Background" Value="{StaticResource DangerSoftBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="StateBadgeText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static models:SchedulerState.Standby}">
+                    <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static models:SchedulerState.RunningMacro}">
+                    <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static models:SchedulerState.Cooldown}">
+                    <Setter Property="Foreground" Value="{StaticResource PurpleBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static models:SchedulerState.Paused}">
+                    <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static models:SchedulerState.Stopping}">
+                    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="LibraryListItem" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd"
+                                Width="238"
+                                Background="#FAFBFE"
+                                BorderBrush="{StaticResource BorderBrushSoft}"
+                                BorderThickness="1"
+                                CornerRadius="9"
+                                Padding="10,8">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource BorderBrushStrong}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#BFD3FF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 顶部：品牌 + 全局设置 + 快捷操作 -->
+        <Border Grid.Row="0" Style="{StaticResource Card}" Margin="16,14,16,0" Padding="16,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="pack://application:,,,/Assets/MacroFlow_40.png"
+                               Width="40"
+                               Height="40"
+                               RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="MacroFlow"
+                                           FontSize="17"
+                                           FontWeight="Bold"
+                                           Foreground="{StaticResource TextPrimaryBrush}" />
+                                <Border Style="{StaticResource Badge}" Padding="6,1" Margin="8,0,0,0">
+                                    <TextBlock Text="v1.0" FontSize="9.5" Foreground="{StaticResource TextTertiaryBrush}" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="夜间无人值守宏队列 · 单文件零产文件"
+                                       Style="{StaticResource CaptionText}"
+                                       Margin="0,2,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="全局倍速" Style="{StaticResource CaptionText}" Margin="0,0,7,0" />
+                        <ComboBox Style="{StaticResource FlatEditableComboBox}" Width="68"
+                                  IsEditable="True"
+                                  ItemsSource="{Binding SpeedPresets}"
+                                  Text="{Binding GlobalSpeedText, UpdateSourceTrigger=LostFocus}"
+                                  ToolTip="0.1x – 20x 自定义正数倍速" />
+                        <ToggleButton Content="置顶"
+                                      Style="{StaticResource PillToggle}"
+                                      IsChecked="{Binding IsTopmost, Mode=TwoWay}"
+                                      Margin="12,0,0,0" />
+                        <ToggleButton Content="防休眠"
+                                      Style="{StaticResource PillToggle}"
+                                      IsChecked="{Binding KeepAwake, Mode=TwoWay}"
+                                      Margin="6,0,0,0"
+                                      ToolTip="仅在待命 / 执行 / 冷却期间保持系统唤醒" />
+                        <Menu Background="Transparent" VerticalAlignment="Center" Margin="4,0,0,0">
+                            <MenuItem Header="设置" FontSize="12.5" Padding="10,5">
+                                <MenuItem Header="高级设置…"
+                                          Command="{Binding OpenSettingsCommand}" />
+                                <Separator />
+                                <MenuItem Header="自动记忆上次配置"
+                                          IsCheckable="True"
+                                          IsChecked="{Binding AutoRemember, Mode=TwoWay}" />
+                                <MenuItem Header="关闭窗口时最小化到托盘"
+                                          IsCheckable="True"
+                                          IsChecked="{Binding MinimizeToTray, Mode=TwoWay}" />
+                                <Separator />
+                                <MenuItem Header="清除本机记忆痕迹"
+                                          Command="{Binding ClearRegistryMemoryCommand}" />
+                            </MenuItem>
+                        </Menu>
+                    </StackPanel>
+                </Grid>
+
+                <Grid Grid.Row="1" Margin="0,11,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource RecordButton}"
+                                Command="{Binding ToggleRecordingCommand}"
+                                IsEnabled="{Binding CanStart}"
+                                Visibility="{Binding Recorder.IsRecording, Converter={StaticResource InverseBoolToVisibility}}">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="8" Height="8" Fill="{StaticResource DangerBrush}" Margin="0,0,6,0" />
+                                <TextBlock Text="录制" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Content="■ 停止录制"
+                                Style="{StaticResource DangerButton}"
+                                Command="{Binding ToggleRecordingCommand}"
+                                Margin="6,0,0,0"
+                                Visibility="{Binding Recorder.IsRecording, Converter={StaticResource BoolToVisibility}}" />
+
+                        <TextBlock Text="{Binding Recorder.StatusText}"
+                                   Style="{StaticResource CaptionText}"
+                                   Margin="8,0,10,0"
+                                   MaxWidth="170"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding Recorder.StatusText}" />
+
+                        <Button Content="▶ 试播"
+                                Style="{StaticResource BaseButton}"
+                                Command="{Binding PreviewItemCommand}"
+                                IsEnabled="{Binding CanPreviewSelected}"
+                                Margin="0,0,6,0" />
+                        <Button Content="停止"
+                                Style="{StaticResource GhostButton}"
+                                Foreground="{StaticResource DangerBrush}"
+                                Command="{Binding EmergencyStopCommand}"
+                                IsEnabled="{Binding CanStop}"
+                                Margin="0,0,6,0" />
+
+                        <Border Style="{StaticResource SectionSeparator}" />
+
+                        <Button Content="导入宏"
+                                Style="{StaticResource BaseButton}"
+                                Command="{Binding ImportMacroCommand}"
+                                IsEnabled="{Binding CanEdit}"
+                                Margin="0,0,6,0" />
+                        <Button Content="另存宏"
+                                Style="{StaticResource BaseButton}"
+                                Command="{Binding SaveCurrentMacroCommand}"
+                                IsEnabled="{Binding CanEdit}"
+                                Margin="0,0,6,0" />
+
+                        <Border Style="{StaticResource SectionSeparator}" />
+
+                        <Button Content="导入方案"
+                                Style="{StaticResource GhostButton}"
+                                Command="{Binding ImportPlanCommand}"
+                                IsEnabled="{Binding CanEdit}"
+                                Margin="0,0,4,0" />
+                        <Button Content="导出方案"
+                                Style="{StaticResource GhostButton}"
+                                Command="{Binding ExportPlanCommand}"
+                                IsEnabled="{Binding CanEdit}" />
+                    </StackPanel>
+
+                    <Button Grid.Column="1"
+                            Style="{StaticResource StopHintButton}"
+                            Content="{Binding StopHotkeyDisplay}"
+                            Command="{Binding EmergencyStopCommand}"
+                            ToolTip="点击即可紧急停止；快捷键 Ctrl+Shift+Alt+P 或 Pause 在任意窗口均生效" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- 中部：批次 + 队列 -->
+        <Grid Grid.Row="1" Margin="16,12,16,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="352" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 左：批次管理 -->
+            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="14,12,14,8">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="批次调度" Style="{StaticResource SectionTitle}" />
+                            <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Padding="7,2">
+                                <TextBlock Text="{Binding BatchesVm.BatchCountText}" FontSize="10.5" />
+                            </Border>
+                        </StackPanel>
+                        <Button Content="+ 新增"
+                                Style="{StaticResource SoftButton}"
+                                Command="{Binding BatchesVm.AddBatchCommand}"
+                                IsEnabled="{Binding CanEdit}"
+                                HorizontalAlignment="Right"
+                                Padding="10,3"
+                                MinHeight="27"
+                                FontSize="11.5" />
+                    </Grid>
+
+                    <ListBox x:Name="BatchList"
+                             Grid.Row="1"
+                             Height="148"
+                             Margin="8,0,8,8"
+                             ItemsSource="{Binding Batches}"
+                             SelectedItem="{Binding BatchesVm.SelectedBatch, Mode=TwoWay}"
+                             ItemContainerStyle="{StaticResource BatchListItem}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             PreviewMouseLeftButtonDown="BatchList_PreviewMouseLeftButtonDown"
+                             SelectionChanged="BatchList_SelectionChanged">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                              IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}"
+                                              VerticalAlignment="Top"
+                                              Margin="0,2,8,0"
+                                              ToolTip="启用 / 禁用该批次" />
+
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding TriggerSummary}"
+                                                   Style="{StaticResource CaptionText}"
+                                                   Margin="0,2,0,0" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <Border Style="{StaticResource Badge}" Padding="6,1">
+                                                <TextBlock FontSize="10.5">
+                                                    <Run Text="{Binding Items.Count, Mode=OneWay}" />
+                                                    <Run Text=" 项" />
+                                                </TextBlock>
+                                            </Border>
+                                            <Border Style="{StaticResource Badge}" Padding="6,1" Margin="5,0,0,0">
+                                                <TextBlock Text="{Binding RepeatSummary}" FontSize="10.5" />
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="6,0,0,0">
+                                        <Border Style="{StaticResource Badge}" Padding="6,2">
+                                            <TextBlock Text="{Binding StatusText}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        </Border>
+                                        <Button Content="删除"
+                                                Style="{StaticResource CardDeleteButton}"
+                                                Margin="5,0,0,0"
+                                                IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                ToolTip="删除此批次（含任务时会先确认）"
+                                                Command="{Binding DataContext.BatchesVm.RemoveBatchAtCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Border Grid.Row="2"
+                            BorderBrush="{StaticResource BorderBrushSoft}"
+                            BorderThickness="0,1,0,0"
+                            Background="{StaticResource SurfaceAltBrush}"
+                            CornerRadius="0,0,14,14"
+                            Padding="14,12">
+                        <Grid>
+                            <TextBlock Text="选择左侧批次以编辑触发参数"
+                                       Style="{StaticResource CaptionText}"
+                                       HorizontalAlignment="Center"
+                                       Margin="0,10"
+                                       Visibility="{Binding BatchesVm.HasSelectedBatch, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                            <Grid Visibility="{Binding BatchesVm.HasSelectedBatch, Converter={StaticResource BoolToVisibility}}"
+                                  IsEnabled="{Binding CanEdit}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <ScrollViewer Grid.Row="0"
+                                              VerticalScrollBarVisibility="Auto"
+                                              Padding="0,0,4,0">
+                                    <StackPanel DataContext="{Binding BatchesVm.SelectedBatch}">
+                                        <Grid Margin="0,0,0,6">
+                                            <TextBlock Text="批次参数" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                                            <TextBlock Text="修改即时生效" Style="{StaticResource CaptionText}"
+                                                       HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.45*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="1*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="批次名称" Style="{StaticResource FieldLabel}" />
+                                                <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
+                                                         Style="{StaticResource ModernTextBox}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="触发方式" Style="{StaticResource FieldLabel}" />
+                                                <ComboBox Style="{StaticResource FlatComboBox}" SelectedValue="{Binding TriggerMode, Mode=TwoWay}"
+                                                          SelectedValuePath="Tag">
+                                                    <ComboBoxItem Content="每日定时" Tag="{x:Static models:BatchTriggerMode.DailyTime}" />
+                                                    <ComboBoxItem Content="单次定时" Tag="{x:Static models:BatchTriggerMode.OneTime}" />
+                                                    <ComboBoxItem Content="顺延上一批次" Tag="{x:Static models:BatchTriggerMode.DelayAfterPrevious}" />
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <StackPanel Visibility="{Binding IsDaily, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="每日时刻（时:分:秒）" Style="{StaticResource FieldLabel}" />
+                                            <TextBox Text="{Binding DailyTimeText, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource ModernTextBox}"
+                                                     Margin="0,0,0,8" />
+                                        </StackPanel>
+
+                                        <StackPanel Visibility="{Binding IsOneTime, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="单次日期与时刻" Style="{StaticResource FieldLabel}" />
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="8" />
+                                                    <ColumnDefinition Width="96" />
+                                                </Grid.ColumnDefinitions>
+                                                <DatePicker SelectedDate="{Binding OneTimeDate, Mode=TwoWay}" Height="30" />
+                                                <TextBox Grid.Column="2"
+                                                         Text="{Binding OneTimeTimeText, UpdateSourceTrigger=LostFocus}"
+                                                         Style="{StaticResource ModernTextBox}" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <StackPanel Visibility="{Binding IsDelay, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Text="上一批次完成后等待（时:分:秒）" Style="{StaticResource FieldLabel}" />
+                                            <TextBox Text="{Binding DelayText, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource ModernTextBox}"
+                                                     Margin="0,0,0,8" />
+                                        </StackPanel>
+
+                                        <Grid Margin="0,0,0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="6" />
+                                                <ColumnDefinition Width="58" />
+                                                <ColumnDefinition Width="6" />
+                                                <ColumnDefinition Width="94" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="轮次策略" Style="{StaticResource FieldLabel}" />
+                                                <ComboBox Style="{StaticResource FlatComboBox}" SelectedValue="{Binding RepeatPolicy, Mode=TwoWay}" SelectedValuePath="Tag">
+                                                    <ComboBoxItem Content="单轮" Tag="{x:Static models:BatchRepeatPolicy.Once}" />
+                                                    <ComboBoxItem Content="固定轮数" Tag="{x:Static models:BatchRepeatPolicy.RepeatN}" />
+                                                    <ComboBoxItem Content="无限循环" Tag="{x:Static models:BatchRepeatPolicy.Loop}" />
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="轮数" Style="{StaticResource FieldLabel}" />
+                                                <TextBox Text="{Binding RepeatCount, UpdateSourceTrigger=LostFocus}"
+                                                         Style="{StaticResource ModernTextBox}"
+                                                         IsEnabled="{Binding IsRepeatN}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="4">
+                                                <TextBlock Text="轮间冷却" Style="{StaticResource FieldLabel}" />
+                                                <TextBox Text="{Binding RoundCooldownText, UpdateSourceTrigger=LostFocus}"
+                                                         Style="{StaticResource ModernTextBox}"
+                                                         ToolTip="格式：时:分:秒，例如 00:02:00" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </ScrollViewer>
+
+                                <Border Grid.Row="1"
+                                        BorderBrush="{StaticResource BorderBrushSoft}"
+                                        BorderThickness="0,1,0,0"
+                                        Padding="0,10,0,0"
+                                        Margin="0,8,0,0">
+                                    <Grid>
+                                        <Button Content="删除批次"
+                                                Style="{StaticResource GhostButton}"
+                                                Foreground="{StaticResource DangerBrush}"
+                                                Command="{Binding DataContext.BatchesVm.RemoveBatchCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                HorizontalAlignment="Left" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                                                    IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}">
+                                            <Button Content="上移"
+                                                    Style="{StaticResource SmallButton}"
+                                                    Command="{Binding DataContext.BatchesVm.MoveUpCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    Margin="0,0,5,0" />
+                                            <Button Content="下移"
+                                                    Style="{StaticResource SmallButton}"
+                                                    Command="{Binding DataContext.BatchesVm.MoveDownCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- 右：宏队列 -->
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Margin="14,12,14,8">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="宏任务队列" Style="{StaticResource SectionTitle}" />
+                            <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Padding="7,2">
+                                <TextBlock Text="{Binding BatchesVm.SelectedBatch.Name, TargetNullValue=未选择批次}"
+                                           FontSize="11" />
+                            </Border>
+                            <TextBlock Style="{StaticResource CaptionText}" Margin="8,0,0,0">
+                                <Run Text="共" />
+                                <Run Text="{Binding BatchesVm.SelectedBatch.Items.Count, Mode=OneWay}" />
+                                <Run Text="项 · 双击试播" />
+                            </TextBlock>
+                        </StackPanel>
+                        <TextBlock Text="{Binding BatchesVm.TotalItemsText}"
+                                   Style="{StaticResource CaptionText}"
+                                   HorizontalAlignment="Right" />
+                    </Grid>
+
+                    <WrapPanel Grid.Row="1" Margin="12,0,12,8" IsEnabled="{Binding CanEdit}">
+                        <Button Content="+ 录制并加入" Style="{StaticResource SoftButton}" Command="{Binding RecordToBatchCommand}"
+                                IsEnabled="{Binding CanStart}"
+                                Margin="0,0,5,0" />
+                        <Button Content="从宏库添加" Style="{StaticResource ToolButton}" Command="{Binding AddSelectedMacrosToBatchCommand}"
+                                IsEnabled="{Binding HasSelectedLibraryMacros}" Margin="0,0,5,0"
+                                ToolTip="把宏库中勾选的宏加入目标批次" />
+                        <Button Content="导入外部" Style="{StaticResource ToolButton}" Command="{Binding AddExternalToBatchCommand}"
+                                Margin="0,0,5,0" />
+
+                        <Border Style="{StaticResource SectionSeparator}" Height="20" />
+
+                        <Button Content="置顶" Style="{StaticResource ToolButton}" Command="{Binding MoveItemTopCommand}"
+                                IsEnabled="{Binding HasSelectedItem}" Margin="0,0,4,0" />
+                        <Button Content="上移" Style="{StaticResource ToolButton}" Command="{Binding MoveItemUpCommand}"
+                                IsEnabled="{Binding HasSelectedItem}" Margin="0,0,4,0" />
+                        <Button Content="下移" Style="{StaticResource ToolButton}" Command="{Binding MoveItemDownCommand}"
+                                IsEnabled="{Binding HasSelectedItem}" Margin="0,0,4,0" />
+                        <Button Content="复制" Style="{StaticResource ToolButton}" Command="{Binding CopyItemCommand}"
+                                IsEnabled="{Binding HasSelectedItem}" Margin="0,0,6,0" />
+
+                        <ComboBox Style="{StaticResource FlatComboBox}" Width="160" Height="28" MinHeight="28" Margin="0,0,4,0"
+                                  FontSize="11.5"
+                                  ItemsSource="{Binding Batches}"
+                                  SelectedItem="{Binding MoveTargetBatch, Mode=TwoWay}"
+                                  ToolTip="跨批次移动目标">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" FontSize="11.5" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <Button Content="移动" Style="{StaticResource ToolButton}" Command="{Binding MoveItemToBatchCommand}"
+                                IsEnabled="{Binding HasSelectedItem}" Margin="0,0,4,0" />
+
+                        <Button Content="试播" Style="{StaticResource ToolButton}" Command="{Binding PreviewItemCommand}"
+                                IsEnabled="{Binding CanPreviewSelected}" Margin="0,0,4,0" />
+                        <Button Content="移除" Style="{StaticResource ToolButton}" Foreground="{StaticResource DangerBrush}"
+                                Command="{Binding RemoveItemCommand}" IsEnabled="{Binding HasSelectedItem}"
+                                Margin="4,0,0,0" />
+                    </WrapPanel>
+
+                    <Border Grid.Row="2" Margin="12,0,12,4"
+                            BorderBrush="{StaticResource BorderBrushSoft}"
+                            BorderThickness="1"
+                            CornerRadius="9"
+                            ClipToBounds="True">
+                        <DataGrid x:Name="QueueGrid"
+                                  MinHeight="190"
+                                  ItemsSource="{Binding BatchesVm.SelectedBatch.Items}"
+                                  SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                                  IsReadOnly="{Binding IsActive}"
+                                  MouseDoubleClick="QueueGrid_MouseDoubleClick"
+                                  EnableRowVirtualization="True">
+                            <DataGrid.Resources>
+                                <Style x:Key="QueueCenterHeader" TargetType="DataGridColumnHeader"
+                                       BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                                    <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                </Style>
+                                <Style x:Key="QueueCellText" TargetType="TextBlock">
+                                    <Setter Property="VerticalAlignment" Value="Center" />
+                                    <Setter Property="HorizontalAlignment" Value="Left" />
+                                </Style>
+                                <Style x:Key="QueueCenterText" TargetType="TextBlock" BasedOn="{StaticResource QueueCellText}">
+                                    <Setter Property="HorizontalAlignment" Value="Center" />
+                                </Style>
+                            </DataGrid.Resources>
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Width="40" CanUserResize="False"
+                                                        HeaderStyle="{StaticResource QueueCenterHeader}">
+                                    <DataGridTemplateColumn.Header>
+                                        <TextBlock Text="启用" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </DataGridTemplateColumn.Header>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                      HorizontalAlignment="Center" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
+                                <DataGridTextColumn Header="#" Binding="{Binding Order}" IsReadOnly="True" Width="36"
+                                                    HeaderStyle="{StaticResource QueueCenterHeader}">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource QueueCenterText}" />
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+
+                                <DataGridTextColumn Header="宏名称"
+                                                    Binding="{Binding MacroName, UpdateSourceTrigger=LostFocus}"
+                                                    Width="*" MinWidth="150">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource QueueCellText}" />
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+
+                                <DataGridTemplateColumn Header="来源" Width="76" CanUserResize="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                    Padding="7,2" CornerRadius="8">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{StaticResource PurpleSoftBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SourceKind}" Value="{x:Static models:MacroSourceKind.ExternalFile}">
+                                                                <Setter Property="Background" Value="{StaticResource WarningSoftBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding SourceDisplay}" FontSize="11"
+                                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
+                                <DataGridTemplateColumn Header="倍速" Width="94">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox Style="{StaticResource FlatEditableComboBox}" IsEditable="True"
+                                                      Height="26"
+                                                      MinHeight="26"
+                                                      Padding="4,1"
+                                                      FontSize="12"
+                                                      IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                      ItemsSource="{Binding DataContext.SpeedPresets, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                      Text="{Binding SpeedText, UpdateSourceTrigger=LostFocus}"
+                                                      ToolTip="继承 / 0.5x / 1x / 2x / 4x / 8x / 自定义" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+
+                                <DataGridTextColumn Header="重复" Width="48"
+                                                    Binding="{Binding RepeatCount, UpdateSourceTrigger=LostFocus}"
+                                                    HeaderStyle="{StaticResource QueueCenterHeader}">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource QueueCenterText}" />
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="宏后冷却" Width="88"
+                                                    Binding="{Binding CooldownText, UpdateSourceTrigger=LostFocus}">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource QueueCellText}" />
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="时长" Width="68" IsReadOnly="True"
+                                                    Binding="{Binding DurationDisplay}"
+                                                    HeaderStyle="{StaticResource QueueCenterHeader}">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource QueueCenterText}" />
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                                <DataGridTextColumn Header="状态" Width="76" IsReadOnly="True"
+                                                    Binding="{Binding Status}">
+                                    <DataGridTextColumn.ElementStyle>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource QueueCellText}" />
+                                    </DataGridTextColumn.ElementStyle>
+                                </DataGridTextColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+
+                    <Expander Grid.Row="3" Margin="12,2,12,10" IsExpanded="True">
+                        <Expander.Header>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="内存宏库" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                    <Border Style="{StaticResource Badge}" Margin="7,0,0,0" Padding="6,1">
+                                        <TextBlock FontSize="10.5">
+                                            <Run Text="{Binding MacroLibrary.Count, Mode=OneWay}" />
+                                            <Run Text=" 段" />
+                                        </TextBlock>
+                                    </Border>
+                                    <TextBlock Text="{Binding SelectedLibrarySummary}" Style="{StaticResource CaptionText}"
+                                               Margin="8,0,0,0"
+                                               Foreground="{StaticResource AccentDarkBrush}" />
+                                    <TextBlock Text="勾选卡片多选" Style="{StaticResource CaptionText}" Margin="8,0,0,0" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                            Margin="0,7,0,0" IsEnabled="{Binding CanEdit}">
+                                    <TextBlock Text="目标批次" Style="{StaticResource CaptionText}" Margin="0,0,5,0" />
+                                    <ComboBox Style="{StaticResource FlatComboBox}" Width="148" Height="27" MinHeight="27"
+                                              FontSize="11.5"
+                                              ItemsSource="{Binding Batches}"
+                                              SelectedItem="{Binding LibraryTargetBatch, Mode=TwoWay}"
+                                              ToolTip="批量加入 / 单段加入的目标批次">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Name}" FontSize="11.5" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Border Style="{StaticResource SectionSeparator}" Height="18" Margin="10,0" />
+                                    <Button Content="全选" Style="{StaticResource GhostButton}" Padding="6,2" FontSize="10.5"
+                                            Click="SelectAllLibrary_Click" />
+                                    <Button Content="清空选择" Style="{StaticResource GhostButton}" Padding="6,2" FontSize="10.5"
+                                            Click="ClearLibrarySelection_Click" />
+                                    <Button Content="批量加入" Style="{StaticResource SmallButton}"
+                                            Command="{Binding AddSelectedMacrosToBatchCommand}"
+                                            IsEnabled="{Binding HasSelectedLibraryMacros}" Margin="4,0,0,0" />
+                                    <Button Content="批量试播" Style="{StaticResource SmallButton}"
+                                            Command="{Binding PreviewSelectedMacrosCommand}"
+                                            IsEnabled="{Binding HasSelectedLibraryMacros}" Margin="4,0,0,0" />
+                                    <Button Content="批量删除" Style="{StaticResource GhostButton}" Padding="6,2" FontSize="10.5"
+                                            Foreground="{StaticResource DangerBrush}"
+                                            Command="{Binding DeleteSelectedMacrosCommand}"
+                                            IsEnabled="{Binding HasSelectedLibraryMacros}" Margin="4,0,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Expander.Header>
+                        <ListBox x:Name="LibraryList"
+                                 ItemsSource="{Binding MacroLibrary}"
+                                 SelectedItem="{Binding SelectedLibraryMacro, Mode=TwoWay}"
+                                 SelectionMode="Multiple"
+                                 SelectionChanged="LibraryList_SelectionChanged"
+                                 Height="108"
+                                 Margin="0,6,0,0"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource LibraryListItem}" />
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   Margin="0,0,6,0"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <CheckBox Grid.Column="1" Grid.RowSpan="3"
+                                                  IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=TwoWay}"
+                                                  VerticalAlignment="Top"
+                                                  HorizontalAlignment="Right"
+                                                  Focusable="False"
+                                                  ToolTip="勾选此宏" />
+                                        <TextBlock Grid.Row="1" Style="{StaticResource CaptionText}" Margin="0,2,0,6">
+                                            <Run Text="{Binding EventCount, Mode=OneWay}" />
+                                            <Run Text=" 事件 · " />
+                                            <Run Text="{Binding DurationText, Mode=OneWay}" />
+                                        </TextBlock>
+                                        <StackPanel Grid.Row="2" Orientation="Horizontal">
+                                            <Button Content="试播" Style="{StaticResource SmallButton}"
+                                                    Command="{Binding DataContext.PreviewMacroCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="加入" Style="{StaticResource SmallButton}"
+                                                    Command="{Binding DataContext.AddMacroToBatchCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" Margin="4,0,0,0" />
+                                            <Button Content="改名" Style="{StaticResource GhostButton}" Padding="5,2" FontSize="10.5"
+                                                    Command="{Binding DataContext.RenameMacroCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" Margin="2,0,0,0" />
+                                            <Button Content="删除" Style="{StaticResource GhostButton}" Padding="5,2" FontSize="10.5"
+                                                    Foreground="{StaticResource DangerBrush}"
+                                                    Command="{Binding DataContext.DeleteMacroCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}" Margin="2,0,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Expander>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 控制与运行态势 -->
+        <Border Grid.Row="2" Style="{StaticResource Card}" Margin="16,12,16,0" Padding="14,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="启动定时待命"
+                                Style="{StaticResource PrimaryButton}"
+                                Padding="15,5"
+                                MinHeight="36"
+                                Command="{Binding StartScheduleCommand}"
+                                IsEnabled="{Binding CanStart}" />
+                        <Button Content="立即运行全部"
+                                Style="{StaticResource BaseButton}"
+                                Padding="13,5"
+                                MinHeight="36"
+                                Command="{Binding RunNowCommand}"
+                                IsEnabled="{Binding CanStart}"
+                                Margin="6,0,0,0" />
+                        <Button Content="{Binding PauseResumeText}"
+                                Style="{StaticResource BaseButton}"
+                                MinWidth="70"
+                                MinHeight="36"
+                                Padding="10,7"
+                                Command="{Binding PauseResumeCommand}"
+                                IsEnabled="{Binding CanPauseOrResume}"
+                                Margin="6,0,0,0" />
+                        <Button Content="跳过当前"
+                                Style="{StaticResource BaseButton}"
+                                MinHeight="36"
+                                Padding="10,7"
+                                Command="{Binding SkipCurrentCommand}"
+                                IsEnabled="{Binding CanSkip}"
+                                Margin="6,0,0,0" />
+                        <Button Content="紧急停止"
+                                Style="{StaticResource DangerButton}"
+                                Padding="13,5"
+                                MinHeight="36"
+                                Command="{Binding EmergencyStopCommand}"
+                                ToolTip="停止当前调度；快捷键 Ctrl+Shift+Alt+P 或 Pause"
+                                Margin="10,0,0,0" />
+                    </StackPanel>
+
+                    <Border Grid.Column="1" Width="1" Height="42" Background="{StaticResource BorderBrushSoft}" Margin="14,0" />
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="2,0,0,0">
+                        <TextBlock Text="到点自动停止" Style="{StaticResource CaptionText}" Margin="0,0,5,0" />
+                        <CheckBox IsChecked="{Binding GlobalStopEnabled, Mode=TwoWay}" VerticalAlignment="Center" />
+                        <TextBox Width="104"
+                                 Margin="5,0,14,0"
+                                 Text="{Binding GlobalStopText, UpdateSourceTrigger=LostFocus}"
+                                 Style="{StaticResource ModernTextBox}"
+                                 IsEnabled="{Binding GlobalStopEnabled}" />
+                        <TextBlock Text="超时策略" Style="{StaticResource CaptionText}" Margin="0,0,6,0" />
+                        <ComboBox Style="{StaticResource FlatComboBox}" Width="108" Height="28" MinHeight="28" FontSize="11.5"
+                                  SelectedValue="{Binding CatchUpPolicy, Mode=TwoWay}" SelectedValuePath="Tag">
+                            <ComboBoxItem Content="立即补跑" Tag="{x:Static models:CatchUpPolicy.CatchUpImmediately}" />
+                            <ComboBoxItem Content="跳过过期" Tag="{x:Static models:CatchUpPolicy.SkipExpired}" />
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+
+                <Border Grid.Row="1" Margin="0,10,0,0" Padding="14,4,0,0"
+                        BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="1,0,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="300" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Width="292">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource StateBadgeBorder}" Padding="9,3">
+                                    <TextBlock Text="{Binding StateText}" Style="{StaticResource StateBadgeText}" />
+                                </Border>
+                                <TextBlock Text="{Binding CurrentMacroText}"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Margin="9,0,0,0"
+                                           VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           MaxWidth="200"
+                                           ToolTip="{Binding CurrentMacroText}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,5,0,0">
+                                <TextBlock Text="当前宏" Style="{StaticResource CaptionText}" Width="46" />
+                                <TextBlock Text="{Binding CurrentBatchText}" FontSize="11.5"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="238" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,2,0,0">
+                                <TextBlock Text="下一批" Style="{StaticResource CaptionText}" Width="46" />
+                                <TextBlock Text="{Binding NextBatchText}" FontSize="11.5"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="238" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding ProgressCaption}" Style="{StaticResource CaptionText}" />
+                                <TextBlock Text="{Binding CountdownText}"
+                                           FontSize="12.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Margin="10,0,0,0" />
+                            </StackPanel>
+                            <ProgressBar Grid.Row="1"
+                                         Height="8"
+                                         Margin="0,6,0,0"
+                                         Maximum="100"
+                                         Value="{Binding CountdownProgress}"
+                                         IsIndeterminate="{Binding IsIndeterminateProgress}"
+                                         Foreground="{StaticResource AccentBrush}"
+                                         Background="#E9EEF7"
+                                         BorderThickness="0" />
+                            <TextBlock Grid.Row="2"
+                                       Text="{Binding StatusText}"
+                                       Style="{StaticResource CaptionText}"
+                                       Margin="0,6,0,0"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding StatusText}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- 实时日志 -->
+        <Border Grid.Row="3" Style="{StaticResource Card}" Margin="16,10,16,0" Padding="12,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="实时日志" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                        <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Padding="6,1">
+                            <TextBlock FontSize="10.5">
+                                <Run Text="{Binding Log.Count, Mode=OneWay}" />
+                                <Run Text=" 条" />
+                            </TextBlock>
+                        </Border>
+                        <TextBlock Text="仅内存环形缓冲 · 最多 5000 条 · 不自动写盘"
+                                   Style="{StaticResource CaptionText}"
+                                   Margin="10,0,0,0" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <CheckBox Content="自动滚动" IsChecked="{Binding Log.AutoScroll, Mode=TwoWay}" />
+                        <CheckBox Content="展开" IsChecked="{Binding Log.IsExpanded, Mode=TwoWay}" Margin="12,0,0,0" />
+                        <Button Content="清空" Style="{StaticResource GhostButton}" Command="{Binding Log.ClearCommand}" Margin="10,0,0,0" />
+                        <Button Content="导出日志" Style="{StaticResource SmallButton}" Command="{Binding Log.ExportCommand}" Margin="4,0,0,0" />
+                    </StackPanel>
+                </Grid>
+
+                <Border Grid.Row="1"
+                        Margin="0,7,0,0"
+                        Background="#FBFCFE"
+                        BorderBrush="{StaticResource BorderBrushSoft}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Visibility="{Binding Log.IsExpanded, Converter={StaticResource BoolToVisibility}}">
+                    <ListBox x:Name="LogList"
+                             Height="100"
+                             ItemsSource="{Binding Log.Entries}"
+                             ItemContainerStyle="{StaticResource LogListItem}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="96" />
+                                        <ColumnDefinition Width="52" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding TimestampText}" Style="{StaticResource MonoText}"
+                                               Foreground="{StaticResource TextTertiaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding LevelText}" FontWeight="SemiBold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource MonoText}">
+                                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Level}" Value="{x:Static models:LogLevel.Warn}">
+                                                        <Setter Property="Foreground" Value="{StaticResource WarningBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Level}" Value="{x:Static models:LogLevel.Error}">
+                                                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Level}" Value="{x:Static models:LogLevel.Info}">
+                                                        <Setter Property="Foreground" Value="{StaticResource AccentDarkBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding Message}"
+                                               Style="{StaticResource MonoText}"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               TextWrapping="Wrap"
+                                               ToolTip="{Binding ExceptionText}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- 底部状态栏 -->
+        <Grid Grid.Row="4" Margin="18,7,18,9">
+            <TextBlock Text="MacroFlow 1.0 · .NET 8 单文件 · 运行零产文件"
+                       Style="{StaticResource CaptionText}" />
+            <TextBlock Text="{Binding RegistryStatusText}"
+                       Style="{StaticResource CaptionText}"
+                       HorizontalAlignment="Right" />
+        </Grid>
+    </Grid>
+</Window>

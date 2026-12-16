@@ -1,0 +1,42 @@
+# Build outputs
+bin/
+obj/
+out/
+publish/
+发布/
+TestResults/
+BenchmarkDotNet.Artifacts/
+
+# IDE / editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Generated / runtime artifacts
+*.pdb
+*.dll
+*.exe
+*.cache
+*.log
+*.tmp
+*.nupkg
+*.snupkg
+
+# Local data and samples
+tests/
+*.ini
+*.rec
+*.mflow.json
+*.mflowplan.json
+.workbuddy/
+coverage*.json
+coverage*.xml
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
